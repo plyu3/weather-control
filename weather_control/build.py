@@ -81,7 +81,8 @@ def build(force=False):
 
 def build_grampc(force=False):
     """Return the path of libgrampc_mpc.so, (re)building it if needed. It holds MPC's problem (grampc_problem.c, which
-    includes rc_core.c) and GRAMPC's source files, unchanged. -w hides GRAMPC's own compiler warnings."""
+    includes rc_core.c) and GRAMPC's source files, unchanged. -w hides GRAMPC's own compiler warnings. -std=gnu17:
+    GRAMPC is written in an older C, which newer compilers (GCC 15 and later) refuse under their default C23."""
     build(force)  # the header
     sources = sorted(glob.glob(os.path.join(GRAMPC, "src", "*.c")))
     inputs = [GRAMPC_SOURCE, SOURCE, HEADER, *sources, *glob.glob(os.path.join(GRAMPC, "include", "*.h"))]
@@ -100,6 +101,7 @@ def build_grampc(force=False):
                 "-shared",
                 "-fPIC",
                 "-w",
+                "-std=gnu17",
                 *include,
                 GRAMPC_SOURCE,
                 *sources,
