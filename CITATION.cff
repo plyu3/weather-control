@@ -1,10 +1,10 @@
 cff-version: 1.2.0
-message: "If you use this code, please cite the paper (preferred-citation) and this repository."
+message: "If you use this code, please cite this repository."
 title: "weather-control: MPC and RL for keeping Lorenz-63 and Holton-Mass in a target regime"
 abstract: >-
   Code, settings and figures of the paper. Model predictive control (MPC, with GRAMPC v2.3) and reinforcement
   learning (RL) choose small perturbations that keep the Lorenz-63 and Holton-Mass models in a target regime.
-version: 0.1.0
+version: 0.1.1
 doi: 10.5281/zenodo.24766232
 date-released: 2026-12-03
 license: MIT

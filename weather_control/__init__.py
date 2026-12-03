@@ -9,4 +9,4 @@ mpc        MPC: plans again at every time step
 rl         RL: the policy, the critic and the training
 """
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
