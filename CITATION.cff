@@ -1,5 +1,5 @@
 cff-version: 1.2.0
-message: "If you use this code, please cite this repository."
+message: "If you use this code, please cite the version you used with its Zenodo DOI."
 title: "weather-control: MPC and RL for keeping Lorenz-63 and Holton-Mass in a target regime"
 abstract: >-
   Code, settings and figures of the paper. Model predictive control (MPC, with GRAMPC v2.3) and reinforcement
