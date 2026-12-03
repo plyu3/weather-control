@@ -95,8 +95,10 @@ If you use this code, please cite the paper:
 ```
 -->
 
-If you use this code, please cite its archived version, https://doi.org/10.5281/zenodo.24766232 (all versions), or use
-`CITATION.cff` (GitHub shows it under "Cite this repository").
+If you use this code, please cite it with its Zenodo DOI, https://doi.org/10.5281/zenodo.24766232.
+This DOI always points to the latest archived version. Each release also has its own DOI, listed on
+the Zenodo page, which you can cite to name the exact version you used. GitHub's "Cite this
+repository" button (made from `CITATION.cff`) gives the same citation in APA and BibTeX.
 
 The code is available under the MIT license (`LICENSE`). `weather_control/csrc/grampc/` holds the unmodified source of
 GRAMPC v2.3, under its own BSD 3-Clause license (`weather_control/csrc/grampc/LICENSE.txt`). If you use the MPC part,
