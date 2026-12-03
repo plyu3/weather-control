@@ -1,0 +1,48 @@
+cff-version: 1.2.0
+message: "If you use this code, please cite the paper (preferred-citation) and this repository."
+title: "weather-control: MPC and RL for keeping Lorenz-63 and Holton-Mass in a target regime"
+abstract: >-
+  Code, settings and figures of the paper. Model predictive control (MPC, with GRAMPC v2.3) and reinforcement
+  learning (RL) choose small perturbations that keep the Lorenz-63 and Holton-Mass models in a target regime.
+version: 0.1.0
+# date-released: the day of the public release, for example 2026-12-15
+license: MIT
+# repository-code: "https://github.com/TODO/weather-control"
+keywords:
+  - model predictive control
+  - reinforcement learning
+  - weather control
+  - Lorenz-63
+  - Holton-Mass
+authors:
+  - family-names: "TODO"
+    given-names: "TODO"
+# preferred-citation: add the paper once it is published, for example
+#   type: article
+#   title: "TODO"
+#   authors:
+#     - family-names: "TODO"
+#       given-names: "TODO"
+#   journal: "TODO"
+#   year: 2026
+#   doi: "TODO"
+references:
+  - type: article
+    title: "A software framework for embedded nonlinear model predictive control using a gradient-based augmented Lagrangian approach (GRAMPC)"
+    authors:
+      - family-names: "Englert"
+        given-names: "Tobias"
+      - family-names: "Völz"
+        given-names: "Andreas"
+      - family-names: "Mesmer"
+        given-names: "Felix"
+      - family-names: "Rhein"
+        given-names: "Sönke"
+      - family-names: "Graichen"
+        given-names: "Knut"
+    journal: "Optimization and Engineering"
+    volume: 20
+    start: 769
+    end: 809
+    year: 2019
+    doi: "10.1007/s11081-018-9417-2"
