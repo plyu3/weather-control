@@ -1,0 +1,56 @@
+cff-version: 1.2.0
+message: "If you use this code, please cite the paper (preferred-citation) and this repository."
+title: "weather-control: MPC and RL for keeping Lorenz-63 and Holton-Mass in a target regime"
+abstract: >-
+  Code, settings and figures of the paper. Model predictive control (MPC, with GRAMPC v2.3) and reinforcement
+  learning (RL) choose small perturbations that keep the Lorenz-63 and Holton-Mass models in a target regime.
+version: 0.1.0
+doi: 10.5281/zenodo.24766232
+date-released: 2026-12-03
+license: MIT
+repository-code: "https://github.com/plyu3/weather-control"
+keywords:
+  - model predictive control
+  - reinforcement learning
+  - weather control
+  - Lorenz-63
+  - Holton-Mass
+authors:
+  - family-names: "Lyu"
+    given-names: "Pumeng"
+# Contributor: Nicholas Chin. Supervisors: James Franke and Dorian Abbot.
+# preferred-citation: uncomment and add the journal and DOI once the paper is published
+#   type: article
+#   title: "Reinforcement Learning Can Prevent Regime Transitions in Idealized Atmospheric Models Without Forecasts During Control"
+#   authors:
+#     - family-names: "Lyu"
+#       given-names: "Pumeng"
+#     - family-names: "Chin"
+#       given-names: "Nicholas"
+#     - family-names: "Franke"
+#       given-names: "James"
+#     - family-names: "Abbot"
+#       given-names: "Dorian"
+#   journal: "TODO"
+#   year: 2026
+#   doi: "TODO"
+references:
+  - type: article
+    title: "A software framework for embedded nonlinear model predictive control using a gradient-based augmented Lagrangian approach (GRAMPC)"
+    authors:
+      - family-names: "Englert"
+        given-names: "Tobias"
+      - family-names: "Völz"
+        given-names: "Andreas"
+      - family-names: "Mesmer"
+        given-names: "Felix"
+      - family-names: "Rhein"
+        given-names: "Sönke"
+      - family-names: "Graichen"
+        given-names: "Knut"
+    journal: "Optimization and Engineering"
+    volume: 20
+    start: 769
+    end: 809
+    year: 2019
+    doi: "10.1007/s11081-018-9417-2"
