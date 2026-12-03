@@ -30,8 +30,9 @@ from matplotlib.patches import Rectangle
 from matplotlib.ticker import MultipleLocator
 from scipy.signal import find_peaks
 
-from weather_control.settings import DAY, HM_THRESHOLD, L63_THRESHOLD
-from weather_control.testbed import DATA, REPO, RUNS, exits
+from weather_control import testbed
+from weather_control.settings import DAY, HM_THRESHOLD, L63_THRESHOLD, MAIN_H, MAIN_M, MAIN_SEED
+from weather_control.testbed import REPO, RUNS, exits, free_run, perturbed_fraction, round_half_up
 
 FIGURES = os.path.join(REPO, "results", "figures")
 BLUE, ORANGE, GREY, LIGHT = "#0072B2", "#D95F02", "0.35", "0.78"
@@ -55,7 +56,6 @@ L63 = dict(
     title="Lorenz-63",
     threshold=L63_THRESHOLD,
     interval=1,
-    main_horizon=100,
     horizon_unit="steps",
     digits=0,
     every=1,
@@ -73,7 +73,6 @@ HM = dict(
     title="Holton–Mass",
     threshold=HM_THRESHOLD,
     interval=DAY,
-    main_horizon=15,
     horizon_unit="days",
     digits=1,
     every=10,
@@ -92,31 +91,27 @@ HM = dict(
 def load_case(style):
     """A model's style, and its run without control: free (X or U30 at every model step), k0 (the model step at which the
     test starts) and t (the time of every model step, in time steps from the start of the test)."""
-    if style["name"] == "l63":
-        d = np.load(os.path.join(DATA, "lorenz63.npz"))
-        free = d["states"][:, 0]
-    else:
-        d = np.load(os.path.join(DATA, "holton_mass.npz"))
-        free = d["u30"].astype(float)
-    k0 = int(d["test_start_index"])
-    return SimpleNamespace(t=(np.arange(len(free)) - k0) / style["interval"], free=free, k0=k0, **style)
+    free, k0 = free_run(style["name"])
+    return SimpleNamespace(
+        t=(np.arange(len(free)) - k0) / style["interval"], free=free, k0=k0, main_horizon=MAIN_H[style["name"]], **style
+    )
 
 
 def load_run(name):
     """A saved run: regime (X or U30 after every model step), the fraction of time steps perturbed, and model steps."""
     r = np.load(os.path.join(RUNS, name + ".npz"))
-    perturbed = np.any(r["perturbation"] != 0, axis=1).mean()
+    perturbed = perturbed_fraction(r["perturbation"])
     return SimpleNamespace(regime=r["regime"].astype(float), perturbed=perturbed, model_steps=float(r["model_steps"]))
 
 
 def main_runs(case):
     """The MPC and RL runs of the main text."""
-    return load_run(f"mpc_grampc_{case.name}_H{case.main_horizon}_M10"), load_run(f"rl_{case.name}_s10")
+    return load_run(f"mpc_{case.name}_H{case.main_horizon}_M{MAIN_M}"), load_run(f"rl_{case.name}_s{MAIN_SEED}")
 
 
 def outside(case, regime):
     """Outside the target regime or not, at every time step."""
-    return regime[case.interval - 1 :: case.interval] < case.threshold
+    return testbed.outside(regime, case.interval, case.threshold)
 
 
 # --------------------------------------------------------------------------------------------------- drawing pieces
@@ -147,8 +142,8 @@ def corner_note(ax, lines):
 
 def scientific(x):
     """2.55e6 -> '2.6 x 10^6'; halves are rounded up."""
-    e = int(np.floor(np.log10(x)))
-    return rf"{np.floor(x / 10**e * 10 + 0.5 + 1e-9) / 10:.1f} $\times$ 10$^{{{e}}}$"
+    mantissa, e = round_half_up(x)
+    return rf"{mantissa:.1f} $\times$ 10$^{{{e}}}$"
 
 
 def count(n):
@@ -297,7 +292,7 @@ def mpc_ablations():
         free = case.free[case.k0 + 1 :]
         rows = [("No control", "", "", free, None, 0)]
         for H, M, group in settings[case.name]:
-            run = load_run(f"mpc_grampc_{case.name}_H{H}_M{M}")
+            run = load_run(f"mpc_{case.name}_H{H}_M{M}")
             rows.append(("MPC", H, M, run.regime, run.model_steps, group))
         rl = main_runs(case)[1]
         rows.append(("RL", "", "", rl.regime, rl.model_steps, 3))
@@ -344,8 +339,7 @@ def mpc_ablations():
                 ax.text((b0 + b1) / 2, i, "none", ha="center", va="center", color=GREY)
             else:
                 ax.add_patch(Rectangle((b0, i - 0.22), bar_x(steps) - b0, 0.44, color=color, lw=0))
-                e = int(np.floor(np.log10(steps)))
-                mantissa = np.floor(steps / 10**e * 10 + 0.5 + 1e-9) / 10  # halves rounded up, as scientific()
+                mantissa, e = round_half_up(steps)
                 ax.text(bar_x(steps) + 0.6, i, f"{mantissa:.1f}e{e}", va="center", fontsize=SMALL)
         for group, name in ((1, "longer $H$"), (2, "more $M$")):
             index = [i for i, row in enumerate(rows) if row[5] == group]
@@ -368,7 +362,7 @@ def rl_learning():
     data = []
     for row in rows:
         case = load_case(row["style"])
-        d = np.load(os.path.join(RUNS, f"rl_{case.name}_s10_updates.npz"))
+        d = np.load(os.path.join(RUNS, f"rl_{case.name}_s{MAIN_SEED}_updates.npz"))
         out = np.array([outside(case, regime.astype(float)) for regime in d["update_regime"]])
         data.append(
             dict(

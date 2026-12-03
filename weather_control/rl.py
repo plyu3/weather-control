@@ -1,10 +1,11 @@
 """RL: a policy trained before control, by CMA-ES with a critic.
 
-Policy. Features phi_k(x) >= 0 measure how close the state x is to each of K clusters, and sum to 1. Each cluster has r
-direction values w_k and one trigger value v_k. The policy perturbs only where sum_k phi_k v_k > 0, along
-u = sum_k phi_k w_k at full size: dx = P (size u / |u|). Its parameters are U (K, r + 1), with v_k in the last column.
+Policy pi_theta. Features phi_k(x) >= 0 measure how close the state x is to each of K clusters, and sum to 1. Each
+cluster has r direction values w_k and one gate value g_k. The policy perturbs only where the gate sum_k phi_k g_k > 0,
+along u = sum_k phi_k w_k at full size: dx = P (size u / |u|). Its parameters are theta (K, r + 1), with g_k in the last
+column.
 
-Critic. V(x) estimates the discounted cost still to come from x. It is linear in its own features (more clusters) plus a
+Critic V_psi. V(x) estimates the discounted cost still to come from x. It is linear in its own features (more clusters) plus a
 constant, and is fitted by least-squares temporal difference (Bradtke & Barto, 1996) with a small ridge to the
 transitions of the last few updates. One transition is one chunk: V(x) = cost of the chunk + discount * V(x after it).
 
@@ -15,10 +16,12 @@ Training (train). One update:
   3. Refit the critic. A candidate's cost is the sum over its episodes of the discounted costs of the chunks plus the
      discounted V of the last state.
   4. CMA-ES moves the policy towards the candidates with the lowest cost.
-The cost of a model step is the distance below the threshold, and every perturbation adds push_cost.
+The cost of a model step is the distance below the threshold, and every perturbation adds perturbation_cost (lambda).
 """
 
 import numpy as np
+
+from .core import BLOW_UP_COST
 
 
 class Features:
@@ -38,33 +41,35 @@ class Features:
 
 
 class Policy:
+    """The policy pi_theta: the perturbation P (size u / |u|) where the gate is positive, else none (see the top)."""
+
     def __init__(self, features, P, size):
         self.features, self.P, self.size = features, P, float(size)
 
-    def choose(self, state, U):
+    def choose(self, state, theta):
         """The perturbation dx (D,) for one state."""
-        values = self.features(state[None]) @ U
+        values = self.features(state[None]) @ theta
         u = values[:, :-1] * (values[:, -1:] > 0)
         norm = np.linalg.norm(u, axis=1, keepdims=True)
         return ((self.size * u / np.where(norm > 0, norm, 1.0)) @ self.P.T)[0]
 
 
 class Critic:
-    """V(x) = psi(x) . theta, where psi holds the features and a constant; fitted to the last `keep` updates."""
+    """V(x) = psi(x) . weights, where psi holds the features and a constant; fitted to the last `keep` updates."""
 
     def __init__(self, features, ridge, keep):
         self.features, self.ridge, self.keep = features, ridge, keep
-        self.theta = np.zeros(len(features.centres) + 1)
+        self.weights = np.zeros(len(features.centres) + 1)
         self.transitions = []
 
     def _psi(self, states):
         return np.hstack([self.features(states), np.ones((len(states), 1))])
 
     def value(self, states):
-        return self._psi(states) @ self.theta
+        return self._psi(states) @ self.weights
 
     def fit(self, states, cost, next_states, discount):
-        """Add one update's transitions, drop the oldest, and refit theta."""
+        """Add one update's transitions, drop the oldest, and refit the weights."""
         ok = np.isfinite(next_states).all(1) & np.isfinite(cost)
         self.transitions.append((self._psi(states[ok]), cost[ok], self._psi(next_states[ok])))
         self.transitions = self.transitions[-self.keep :]
@@ -72,7 +77,7 @@ class Critic:
         A = psi.T @ (psi - discount * next_psi)
         b = psi.T @ cost
         A += self.ridge * (np.abs(np.diag(A)).mean() + 1e-12) * np.eye(len(b))
-        self.theta = np.linalg.solve(A, b)
+        self.weights = np.linalg.solve(A, b)
 
 
 class SepCMAES:
@@ -123,14 +128,14 @@ class SepCMAES:
         self.sigma *= np.exp((self.c_sigma / self.d_sigma) * (np.linalg.norm(self.p_sigma) / self.chi_n - 1))
 
 
-def run_chunks(model, policy, U, starts, noise, chunk, interval, push_cost, threads):
-    """Run episodes one chunk (chunk model steps) at a time. U (n, K, r + 1), noise (n, steps, 3).
+def run_chunks(model, policy, theta, starts, noise, chunk, interval, perturbation_cost, threads):
+    """Run episodes one chunk (chunk model steps) at a time. theta (n, K, r + 1), noise (n, steps, 3).
 
     Returns each chunk's cost (n, chunks) and the states at the chunks' ends, the starts first (n, chunks + 1, D)."""
     states, costs = [np.array(starts, float)], []
     for j in range(noise.shape[1] // chunk):
         xi = noise[:, j * chunk : (j + 1) * chunk]
-        cost, end = model.episodes(policy, U, states[-1], chunk, interval, xi, push_cost, threads=threads)
+        cost, end = model.episodes(policy, theta, states[-1], chunk, interval, xi, perturbation_cost, threads=threads)
         costs.append(cost)
         states.append(end)
     return np.stack(costs, axis=1), np.stack(states, axis=1)
@@ -146,7 +151,7 @@ def train(
     gamma,
     chunk,
     chunks,
-    push_cost,
+    perturbation_cost,
     updates,
     candidates,
     episodes,
@@ -155,10 +160,10 @@ def train(
     threads=1,
     after_update=None,
 ):
-    """Train the policy (see the top of this file) and return its parameters U (K, r + 1).
+    """Train the policy (see the top of this file) and return its parameters theta (K, r + 1).
 
     states, weights: the training states and the probability of starting from each. gamma: discount per time step.
-    chunk: model steps per chunk; an episode has `chunks` chunks. after_update(update, U) is called after every update.
+    chunk: model steps per chunk; an episode has `chunks` chunks. after_update(update, theta) is called after every update.
     One update uses (candidates + 1) x episodes x chunk x chunks model steps."""
     shape = (len(policy.features.centres), policy.P.shape[1] + 1)
     search = SepCMAES(np.zeros(shape).ravel(), step_size, candidates, seed)
@@ -168,22 +173,22 @@ def train(
         starts = states[rng.choice(len(states), size=episodes, p=weights)]
         noise = rng.standard_normal((episodes, chunk * chunks, 3))
         drawn = search.ask()
-        U = np.concatenate([drawn, search.mean[None]]).reshape(candidates + 1, *shape)  # the current policy is last
+        theta = np.concatenate([drawn, search.mean[None]]).reshape(candidates + 1, *shape)  # the current policy is last
         costs, ends = run_chunks(
             model,
             policy,
-            np.repeat(U, episodes, axis=0),
+            np.repeat(theta, episodes, axis=0),
             np.tile(starts, (candidates + 1, 1)),
             np.tile(noise, (candidates + 1, 1, 1)),
             chunk,
             interval,
-            push_cost,
+            perturbation_cost,
             threads,
         )
         D = ends.shape[2]
         critic.fit(ends[:, :-1].reshape(-1, D), costs.reshape(-1), ends[:, 1:].reshape(-1, D), discount)
         tail = critic.value(ends[:, -1])
-        tail = np.where(np.isfinite(tail), tail, 1e5)
+        tail = np.where(np.isfinite(tail), tail, BLOW_UP_COST)
         total = (costs @ discount ** np.arange(chunks) + discount**chunks * tail).reshape(candidates + 1, episodes)
         search.tell(drawn, total.sum(1)[:candidates])
         if after_update:

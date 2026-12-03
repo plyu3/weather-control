@@ -74,10 +74,11 @@ make all
 | `make mpc` | all the MPC runs, with different forecast horizons and numbers of forecasts (`JOBS=8` can make it faster) | about 1.5 hours (`JOBS=6`) |
 | `make rl` | all the RL training and test runs, 20 per model (`JOBS=8` can make it faster) | about 11 minutes (`JOBS=6`) |
 | `make timing` | the computing times (do not use the computer while this runs) | about 45 minutes |
-| `make numbers` | the numbers in the text | a few seconds |
+| `make summary` | the numbers in the text, in `results/summary.txt` | a few seconds |
 | `make figures` | the result figures, in `results/figures/` | about 5 seconds |
 
-The runs and computing times are saved in `results/runs/`.
+The runs and computing times are saved in `results/runs/`. `results/summary.txt` holds the numbers of the paper, so after
+a rerun `git diff results/summary.txt` shows which of yours differ.
 
 ## Citation and license
 

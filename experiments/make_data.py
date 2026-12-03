@@ -39,7 +39,8 @@ def lorenz63():
 def holton_mass():
     """The run without control; returns its training states at every B_EVERY-th model step."""
     m = Model("hm")
-    assert np.abs(m.step(s.HM_X0) - s.HM_X0).max() < 1e-12, "HM_X0 is not a fixed point of the noise-free model"
+    if np.abs(m.step(s.HM_X0) - s.HM_X0).max() >= 1e-12:
+        raise ValueError("HM_X0 in weather_control/settings.py is not a fixed point of the noise-free model")
     steps, first = s.HM_LENGTH * s.DAY, s.HM_TRAIN_END * s.DAY
     noise = np.random.default_rng(s.HM_SEED).standard_normal((steps, 3))
     x, u30, daily, starts = s.HM_X0.copy(), [[m.regime(s.HM_X0)]], [s.HM_X0[None]], [s.HM_X0[None]]

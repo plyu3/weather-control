@@ -7,7 +7,7 @@ also runs the policy after every update on the test. That is for analysis only: 
 last update, and the test is never used to train or choose it.
 
 Output: results/runs/rl_<model>_s<seed>.npz with regime (X or U30 after every model step), perturbation (one per time
-step, zeros where the policy does not perturb), model_steps (training), U (the policy's parameters), training_seconds
+step, zeros where the policy does not perturb), model_steps (training), theta (the policy's parameters), training_seconds
 and test_seconds. With --every-update, the file name ends in _updates and holds three more arrays: update_regime (one
 test run per update), update_perturbed (the fraction of time steps perturbed in each) and update_model_steps (used in
 training up to each update).
@@ -23,18 +23,32 @@ import numpy as np
 from sklearn.cluster import KMeans
 
 from weather_control.rl import Critic, Features, Policy, train
-from weather_control.settings import ALPHA, N_PATTERNS
-from weather_control.testbed import RUNS, Testbed, exits
+from weather_control.settings import ALPHA, MAIN_SEED, N_PATTERNS
+from weather_control.testbed import RUNS, Testbed, exits, perturbed_fraction
 
 CANDIDATES, SIGMA = 16, 0.5 * ALPHA / np.sqrt(N_PATTERNS)  # CMA-ES: candidates per update, and first step size
 RIDGE, KEEP = 1e-3, 3  # critic: ridge, and the number of updates whose transitions it is fitted to
 # clusters of the policy and of the critic; discount per time step; model steps per chunk and chunks per episode
 SETTINGS = {
     "l63": dict(
-        clusters=20, critic_clusters=100, push_cost=0.3, gamma=0.985, chunk=10, chunks=10, episodes=20, updates=75
+        clusters=20,
+        critic_clusters=100,
+        perturbation_cost=0.3,
+        gamma=0.985,
+        chunk=10,
+        chunks=10,
+        episodes=20,
+        updates=75,
     ),
     "hm": dict(
-        clusters=10, critic_clusters=50, push_cost=10.0, gamma=0.95, chunk=100, chunks=30, episodes=30, updates=40
+        clusters=10,
+        critic_clusters=50,
+        perturbation_cost=10.0,
+        gamma=0.95,
+        chunk=100,
+        chunks=30,
+        episodes=30,
+        updates=40,
     ),
 }
 
@@ -50,7 +64,7 @@ def cluster_features(states, clusters, n_init, seed):
 
 parser = argparse.ArgumentParser(description="Train an RL policy and run it on the test of one model.")
 parser.add_argument("--model", choices=("l63", "hm"), required=True, help="Lorenz-63 or Holton-Mass")
-parser.add_argument("--seed", type=int, default=10, help="random seed of the training (default 10)")
+parser.add_argument("--seed", type=int, default=MAIN_SEED, help=f"random seed of the training (default {MAIN_SEED})")
 parser.add_argument("--every-update", action="store_true", help="also run the policy after every update on the test")
 parser.add_argument("--out", default=None, help="output file without .npz")
 args = parser.parse_args()
@@ -67,7 +81,7 @@ weights /= weights.sum()  # every cluster is equally likely to be a start
 steps_per_update = (CANDIDATES + 1) * c["episodes"] * c["chunk"] * c["chunks"]
 policies = []
 
-U = train(
+theta = train(
     testbed.model,
     policy,
     critic,
@@ -77,28 +91,28 @@ U = train(
     candidates=CANDIDATES,
     step_size=SIGMA,
     seed=args.seed,
-    after_update=lambda update, U: policies.append(U),
+    after_update=lambda update, theta: policies.append(theta),
     **c,
 )
 training_seconds = time.time() - start
 
 # ---- test
 start = time.time()
-regime, perturbation = testbed.run_test(lambda x: policy.choose(x, U))
+regime, perturbation = testbed.run_test(lambda x: policy.choose(x, theta))
 test_seconds = time.time() - start
 result = dict(
     regime=regime,
     perturbation=perturbation,
     model_steps=steps_per_update * len(policies),
-    U=U,
+    theta=theta,
     training_seconds=training_seconds,
     test_seconds=test_seconds,
 )
 if args.every_update:
-    tests = [testbed.run_test(lambda x, U=U: policy.choose(x, U)) for U in policies]
+    tests = [testbed.run_test(lambda x, theta=theta: policy.choose(x, theta)) for theta in policies]
     result.update(
         update_regime=np.array([r for r, _ in tests], np.float32),
-        update_perturbed=np.array([np.any(dx != 0, axis=1).mean() for _, dx in tests]),
+        update_perturbed=np.array([perturbed_fraction(dx) for _, dx in tests]),
         update_model_steps=steps_per_update * np.arange(1, len(policies) + 1),
     )
 
@@ -106,7 +120,7 @@ os.makedirs(RUNS, exist_ok=True)
 suffix = "_updates" if args.every_update else ""
 name = args.out or os.path.join(RUNS, f"rl_{args.model}_s{args.seed}{suffix}")
 np.savez(name + ".npz", **result)
-perturbed = np.any(perturbation != 0, axis=1).mean()
+perturbed = perturbed_fraction(perturbation)
 print(
     f"RL {args.model} seed {args.seed}: {exits(testbed.outside(regime))} exits, {perturbed:.1%} of time steps "
     f"perturbed, {result['model_steps']:.3g} model steps and {training_seconds:.0f} s of training"

@@ -211,22 +211,22 @@ double rc_distance_gradient(const Model *m, int M, int H, const double *state, c
 
 /* ------------------------------------------------------------------ RL: episodes of the policy */
 /* n episodes of `steps` model steps. Every `interval` steps, episode r sets its perturbation from its own parameters
-   U_r (K, k + 1), where each cluster j has k direction values w_j and one trigger value v_j:
-       z = (s - mean) / std;   phi_j = softmax_j(-|z - c_j|^2 / (2 width_j^2));
-       where sum_j phi_j v_j > 0: dx = size * u / |u| * P^T with u = sum_j phi_j w_j; elsewhere: no perturbation.
-   dx is added at the first step of the interval only. cost[r] = sum_t max(0, threshold - regime value) + push_cost per
+   theta_r (K, k + 1), where each cluster j has k direction values w_j and one gate value g_j:
+       z = (s - mean) / std;   phi_j = softmax_j(-|z - mu_j|^2 / (2 width_j^2));
+       where sum_j phi_j g_j > 0: dx = size * u / |u| * P^T with u = sum_j phi_j w_j; elsewhere: no perturbation.
+   dx is added at the first step of the interval only. cost[r] = sum_t max(0, threshold - regime value) + perturbation_cost per
    perturbation; an episode that blows up stops and adds blow_up_cost. states (n, D) are updated in place;
    PT is P^T (k, D). */
 typedef struct {
-    const Model *m; int steps, interval, K, k; double *states; const double *xi, *mean, *std, *centres, *width, *U, *PT;
-    double size, push_cost, blow_up_cost; double *cost;
+    const Model *m; int steps, interval, K, k; double *states; const double *xi, *mean, *std, *centres, *width, *theta, *PT;
+    double size, perturbation_cost, blow_up_cost; double *cost;
 } Episodes;
 static void episodes_work(void *p, int first, int last, int thread) {
     Episodes *E = (Episodes *)p; const Model *m = E->m; const int D = m->D, K = E->K, k = E->k;
     double *phi = (double *)malloc(sizeof(double) * K);
     double z[DMAX], dx[DMAX], u[DMAX], zero[DMAX] = {0};
     for (int r = first; r < last; r++) {
-        double *s = E->states + (long)r * D; const double *U = E->U + (long)r * K * (k + 1); double cost = 0.0;
+        double *s = E->states + (long)r * D; const double *theta = E->theta + (long)r * K * (k + 1); double cost = 0.0;
         for (int t = 0; t < E->steps; t++) {
             if (t % E->interval == 0) {
                 for (int i = 0; i < D; i++) z[i] = (s[i] - E->mean[i]) / E->std[i];
@@ -238,12 +238,12 @@ static void episodes_work(void *p, int first, int last, int thread) {
                 }
                 for (int j = 0; j < K; j++) { phi[j] = exp(phi[j] - top); total += phi[j]; }
                 for (int q = 0; q < k; q++) u[q] = 0.0;
-                for (int j = 0; j < K; j++) { double w = phi[j] / total; for (int q = 0; q < k; q++) u[q] += w * U[(long)j * (k + 1) + q]; }
-                double trigger = 0.0;
-                for (int j = 0; j < K; j++) trigger += U[(long)j * (k + 1) + k] * phi[j] / total;
-                if (trigger <= 0.0) for (int q = 0; q < k; q++) u[q] = 0.0;
+                for (int j = 0; j < K; j++) { double w = phi[j] / total; for (int q = 0; q < k; q++) u[q] += w * theta[(long)j * (k + 1) + q]; }
+                double gate = 0.0;
+                for (int j = 0; j < K; j++) gate += theta[(long)j * (k + 1) + k] * phi[j] / total;
+                if (gate <= 0.0) for (int q = 0; q < k; q++) u[q] = 0.0;
                 double norm = 0.0; for (int q = 0; q < k; q++) norm += u[q] * u[q];
-                if (norm > 0.0) cost += E->push_cost;
+                if (norm > 0.0) cost += E->perturbation_cost;
                 norm = sqrt(norm); for (int q = 0; q < k; q++) u[q] = norm > 0.0 ? E->size * u[q] / norm : 0.0;
                 for (int i = 0; i < D; i++) { double v = 0.0; for (int q = 0; q < k; q++) v += u[q] * E->PT[(long)q * D + i]; dx[i] = v; }
             }
@@ -257,9 +257,9 @@ static void episodes_work(void *p, int first, int last, int thread) {
     free(phi);
 }
 void rc_episodes(const Model *m, int n, int steps, int interval, double *states, const double *xi, const double *mean,
-                 const double *std, const double *centres, int K, const double *width, const double *U, int k,
-                 const double *PT, double size, double push_cost, double blow_up_cost, double *cost, int threads) {
-    Episodes E = {m, steps, interval, K, k, states, xi, mean, std, centres, width, U, PT, size, push_cost, blow_up_cost,
+                 const double *std, const double *centres, int K, const double *width, const double *theta, int k,
+                 const double *PT, double size, double perturbation_cost, double blow_up_cost, double *cost, int threads) {
+    Episodes E = {m, steps, interval, K, k, states, xi, mean, std, centres, width, theta, PT, size, perturbation_cost, blow_up_cost,
                   cost};
     parallel(episodes_work, &E, n, threads);
 }

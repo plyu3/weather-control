@@ -61,9 +61,38 @@ class Testbed:
 
     def outside(self, regime):
         """Outside the target regime or not, at every time step (Holton-Mass: at the end of each day)."""
-        return np.asarray(regime, float)[self.interval - 1 :: self.interval] < self.model.threshold
+        return outside(regime, self.interval, self.model.threshold)
+
+
+def free_run(name):
+    """The run without control of "l63" or "hm": the regime value (X or U30) at every model step, from the start of the
+    run, and the model step at which the test starts."""
+    if name == "l63":
+        d = np.load(os.path.join(DATA, "lorenz63.npz"))
+        free = d["states"][:, 0]
+    else:
+        d = np.load(os.path.join(DATA, "holton_mass.npz"))
+        free = d["u30"].astype(float)
+    return free, int(d["test_start_index"])
+
+
+def outside(regime, interval, threshold):
+    """Outside the target regime or not, at every time step. regime: the regime value after every model step.
+    interval: model steps per time step; the value at the end of each time step counts."""
+    return np.asarray(regime, float)[interval - 1 :: interval] < threshold
 
 
 def exits(outside):
     """How many times a run leaves the target regime; outside (T,): outside or not at every time step."""
     return int(np.sum(outside[1:] & ~outside[:-1]) + outside[0])
+
+
+def perturbed_fraction(perturbation):
+    """The fraction of time steps with a perturbation; perturbation (T, D)."""
+    return float(np.any(np.asarray(perturbation) != 0, axis=1).mean())
+
+
+def round_half_up(x):
+    """x > 0 with one decimal in scientific notation, halves rounded up: 2.55e6 -> (2.6, 6)."""
+    e = int(np.floor(np.log10(x)))
+    return np.floor(x / 10**e * 10 + 0.5 + 1e-9) / 10, e

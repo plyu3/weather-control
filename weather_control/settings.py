@@ -24,3 +24,7 @@ HM_X0 = np.array([6.3981049206812415, 7.5360783500038275, 7.833673511525998, 7.5
 # Perturbation size: a fraction ALPHA of the forecast uncertainty B of one time step. The perturbation is P u with
 # |u| = ALPHA, where P holds the N_PATTERNS leading patterns of B (Lorenz-63: B = 0.01 I, so P = 0.1 I).
 ALPHA, N_PATTERNS = 0.5, 3
+
+# The runs of the main text: MPC with horizon MAIN_H (time steps) and MAIN_M forecasts, and the RL training run with
+# seed MAIN_SEED. The Makefile lists the MPC settings again, since make cannot read Python.
+MAIN_H, MAIN_M, MAIN_SEED = {"l63": 100, "hm": 15}, 10, 10

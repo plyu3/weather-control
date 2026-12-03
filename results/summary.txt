@@ -1,0 +1,36 @@
+==== Lorenz-63
+no control: 27 exits, 46.2% outside
+MPC main run: 0 exits, 0.0% outside, 46.2% perturbed, 2.3e+08 model steps in the test
+RL main run: 0 exits, 0.0% outside, 42.8% perturbed, 2.6e+06 model steps in training
+MPC H 10 steps, M 10: 29 exits, 45.4% outside, 1.0e+08 model steps, GRAMPC at 51.7% of time steps
+MPC H 50 steps, M 10: 21 exits, 16.5% outside, 4.0e+08 model steps, GRAMPC at 55.0% of time steps
+MPC H 100 steps, M 10: 0 exits, 0.0% outside, 2.3e+08 model steps, GRAMPC at 46.2% of time steps
+MPC H 50 steps, M 20: 21 exits, 16.6% outside, 8.2e+08 model steps
+MPC H 50 steps, M 50: 20 exits, 14.6% outside, 2.3e+09 model steps
+RL learning: first policy with no time outside after update 20 (6.8e+05 model steps); last policy with time outside after update 38 (1.3e+06); no time outside from update 39 (1.3e+06) on
+RL learning: time outside again at updates 35-38 (1.2e+06-1.3e+06 model steps), 3-11%
+RL learning: after 5 updates (1.7e+05 model steps) 35 exits; last policy 42.8% perturbed
+RL seeds 1-20: 0 fail [], perturbed 32.3-64.4% (median 50.8%)
+
+==== Holton-Mass
+no control: 26 exits, 37.8% outside
+MPC main run: 0 exits, 0.0% outside, 2.6% perturbed, 3.6e+08 model steps in the test
+RL main run: 0 exits, 0.0% outside, 3.4% perturbed, 6.1e+07 model steps in training
+days 2,250-2,850: lowest U30 -11.9 without control, 36.6 MPC, 42.2 RL (m/s)
+MPC H 5 days, M 10: 13 exits, 2.4% outside, 3.5e+08 model steps, GRAMPC at 4.5% of time steps
+MPC H 10 days, M 10: 3 exits, 1.2% outside, 4.9e+08 model steps, GRAMPC at 3.7% of time steps
+MPC H 15 days, M 10: 0 exits, 0.0% outside, 3.6e+08 model steps, GRAMPC at 2.6% of time steps
+MPC H 10 days, M 20: 1 exits, 0.2% outside, 6.5e+08 model steps
+MPC H 10 days, M 50: 0 exits, 0.0% outside, 1.4e+09 model steps
+RL learning: first policy with no time outside after update 1 (1.5e+06 model steps); last policy with time outside after update 5 (7.7e+06); no time outside from update 6 (9.2e+06) on
+RL learning: time outside again at updates 2-5 (3.1e+06-7.7e+06 model steps), 0-4%
+RL learning: after 5 updates (7.7e+06 model steps) 11 exits; last policy 3.4% perturbed
+RL seeds 1-20: 0 fail [], perturbed 2.6-100.0% (median 3.1%)
+
+==== Computing time (one thread)
+one model step: 0.035 / 1.294 us (x37)
+MPC per time step: 1.94 ms per step / 124 ms per day (x64)
+RL per time step: 24 us per step / 0.16 ms per day (x6.9)
+RL faster than MPC: x82 / x761
+RL training: 1.7 s / 1.4 min
+same total time after: 893 steps / 684 days

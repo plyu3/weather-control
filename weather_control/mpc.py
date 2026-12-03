@@ -20,17 +20,25 @@ import ctypes
 import numpy as np
 
 from .build import build_grampc
-from .core import CModel, f64, ptr
+from .core import DOUBLE, DOUBLES, INT, CModel, f64, ptr
 
 MARGIN = 1e-3  # a forecast stays in the regime if its regime value is at least threshold + MARGIN
 MAX_REDRAWS = 5  # new noise for a forecast that blows up, at most this many times per time step
 
 LIB = ctypes.CDLL(build_grampc())
-_D, _I, _P = ctypes.c_double, ctypes.c_int, ctypes.POINTER(ctypes.c_double)
 LIB.solve.restype = None
 # model, M, H, interval, state, noise, A, start plan, line search, gradient and multiplier iterations, gradient tolerance,
 # minimum penalty, maximum line-search step, out: plan V, gradient, info (see csrc/grampc_problem.c)
-LIB.solve.argtypes = [ctypes.POINTER(CModel), *[_I] * 3, *[_P] * 4, ctypes.c_char_p, _I, _I, *[_D] * 3, *[_P] * 3]
+LIB.solve.argtypes = [
+    ctypes.POINTER(CModel),
+    *[INT] * 3,
+    *[DOUBLES] * 4,
+    ctypes.c_char_p,
+    INT,
+    INT,
+    *[DOUBLE] * 3,
+    *[DOUBLES] * 3,
+]
 
 LINE_SEARCH, GRADIENT_ITERATIONS, MULTIPLIER_ITERATIONS, GRADIENT_TOL = b"explicit2", 10, 10, 1e-6
 ESTIMATE_PENALTY = -1.0  # a negative minimum penalty: GRAMPC estimates it at each search
@@ -101,7 +109,7 @@ class MPC:
         zero = np.zeros_like(self.previous_plan)
         if self._check(state, noise):
             return zero
-        V, grad, info = np.zeros((self.H, 3)), np.zeros((self.H, 3)), np.zeros(8)
+        V, grad, info = np.zeros_like(self.previous_plan), np.zeros_like(self.previous_plan), np.zeros(8)
         start = f64(self._bounded(self.previous_plan) / self.size)
         LIB.solve(
             ctypes.byref(self.model.c),

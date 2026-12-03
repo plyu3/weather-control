@@ -25,10 +25,10 @@ os.environ["OPENBLAS_NUM_THREADS"] = os.environ["OMP_NUM_THREADS"] = "1"
 import numpy as np
 
 from weather_control.core import Model
+from weather_control.settings import MAIN_H, MAIN_M, MAIN_SEED
 from weather_control.testbed import DATA, RUNS
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-MPC_HORIZON = {"l63": "100", "hm": "15"}
 MODEL_STEPS = {"l63": 2_000_000, "hm": 200_000}  # model steps per timing of one model step
 
 parser = argparse.ArgumentParser(description="Time one model step, MPC and RL on one thread.")
@@ -66,12 +66,12 @@ with tempfile.TemporaryDirectory() as folder:
         times = {}
         for model in ("l63", "hm"):
             out = os.path.join(folder, model)
-            mpc_options = ["--H", MPC_HORIZON[model], "--M", "10", "--threads", "1"]
+            mpc_options = ["--H", str(MAIN_H[model]), "--M", str(MAIN_M), "--threads", "1"]
             if args.time_steps:
                 mpc_options += ["--time-steps", str(args.time_steps)]
             r = run("run_mpc.py", model, out, *mpc_options)
             mpc = float(r["seconds"]) / len(r["perturbation"])
-            r = run("run_rl.py", model, out, "--seed", "10")
+            r = run("run_rl.py", model, out, "--seed", str(MAIN_SEED))
             rl, training = float(r["test_seconds"]) / len(r["perturbation"]), float(r["training_seconds"])
             times[model] = dict(model_step=time_model_step(model), mpc=mpc, rl=rl, rl_training=training)
         rounds.append(times)

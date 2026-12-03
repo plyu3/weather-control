@@ -2,7 +2,8 @@
 with GRAMPC v2.3 (csrc/grampc/) into libgrampc_mpc.so for MPC.
 
 The header and the library go to weather_control/csrc/ when that folder is writable (an editable install), else to
-~/.cache/weather_control/. The library is rebuilt when rc_core.c or the header is newer than it. Force a rebuild with:
+~/.cache/weather_control/. The header is rewritten when models.py is newer than it, and the library is rebuilt when
+rc_core.c or the header is newer than it. Force a rebuild with:
     python -m weather_control.build
 """
 
@@ -18,6 +19,7 @@ from .models import make_holton_mass_parameters
 
 PACKAGE = os.path.dirname(os.path.abspath(__file__))  # weather_control/
 SOURCE = os.path.join(PACKAGE, "csrc", "rc_core.c")
+PARAMETERS = os.path.join(PACKAGE, "models.py")  # the source of the header
 _OUT = (
     os.path.join(PACKAGE, "csrc")
     if os.access(os.path.join(PACKAGE, "csrc"), os.W_OK)
@@ -55,13 +57,15 @@ def write_header():
             out.append(arr(field.name, value))
         else:
             out.append(f"static const double {field.name} = {float(value)!r};\n")
-    with open(HEADER, "w") as handle:
+    temporary = HEADER + f".{os.getpid()}.tmp"
+    with open(temporary, "w") as handle:
         handle.write("".join(out))
+    os.replace(temporary, HEADER)  # atomic: several processes may write it at once
 
 
 def build(force=False):
     """Return the path of librc.so, (re)building it if needed (force=True: always)."""
-    if force or not os.path.exists(HEADER):
+    if force or not os.path.exists(HEADER) or os.path.getmtime(HEADER) < os.path.getmtime(PARAMETERS):
         write_header()
     os.makedirs(_OUT, exist_ok=True)
     if (

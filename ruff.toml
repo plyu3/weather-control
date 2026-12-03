@@ -1,0 +1,19 @@
+# code style settings, checked by "ruff check ." and "ruff format --check ." (ruff 0.16.8, as in CI)
+line-length = 120
+target-version = "py310"
+
+[lint]
+select = ["E", "W", "F", "I", "B", "UP"]
+ignore = [
+    "E501",  # long lines are left to the formatter
+    "E731",  # short lambdas as local helpers
+    "E741",  # single-letter names follow the paper's symbols
+    "B905",  # zip() without strict=
+]
+
+[lint.isort]
+known-first-party = ["weather_control"]
+
+[lint.per-file-ignores]
+"experiments/*" = ["E402"]  # the thread settings must come before numpy is imported
+"plotting/*" = ["E402"]  # matplotlib.use("Agg") must come before pyplot is imported

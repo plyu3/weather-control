@@ -1,0 +1,30 @@
+# local Claude settings
+.claude/
+
+# the draft, poster, schematic scripts and old results; papers and notes
+tmp/
+references/
+
+# made by "make all" (results/figures/ and results/summary.txt are kept in git)
+data/
+results/runs/
+
+# compiled C code
+weather_control/csrc/librc.so
+weather_control/csrc/librc.so.*.tmp
+weather_control/csrc/libgrampc_mpc.so
+weather_control/csrc/libgrampc_mpc.so.*.tmp
+weather_control/csrc/hm_params.h
+weather_control/csrc/hm_params.h.*.tmp
+
+# Python and the computer
+__pycache__/
+*.egg-info/
+.venv/
+venv/
+.ipynb_checkpoints/
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+.DS_Store

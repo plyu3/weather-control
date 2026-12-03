@@ -10,6 +10,7 @@ from .settings import DT, HM_THRESHOLD, L63_NOISE, L63_THRESHOLD
 
 DOUBLES = ctypes.POINTER(ctypes.c_double)
 INT, DOUBLE, LONG = ctypes.c_int, ctypes.c_double, ctypes.c_long
+BLOW_UP_COST = 1e5  # the cost of an RL episode that blows up
 
 
 class CModel(ctypes.Structure):
@@ -115,13 +116,13 @@ class Model:
         )
         return distance, grad, reg, blown.astype(bool)
 
-    def episodes(self, policy, U, starts, steps, interval, xi, push_cost=0.0, threads=1):
-        """Episodes of the RL policy (rl.Policy), each with its own parameters U (n, K, r + 1), from starts (n, D).
+    def episodes(self, policy, theta, starts, steps, interval, xi, perturbation_cost=0.0, threads=1):
+        """Episodes of the RL policy (rl.Policy), each with its own parameters theta (n, K, r + 1), from starts (n, D).
 
         interval: model steps per time step. xi: (n, steps, 3) or None. Returns each episode's cost (n,) (distance
-        below the threshold, plus push_cost per perturbation) and its last state (n, D)."""
-        s, U, PT = f64(starts).copy(), f64(U), f64(policy.P.T)
-        n, K, k = len(s), U.shape[1], U.shape[2] - 1
+        below the threshold, plus perturbation_cost per perturbation) and its last state (n, D)."""
+        s, theta, PT = f64(starts).copy(), f64(theta), f64(policy.P.T)
+        n, K, k = len(s), theta.shape[1], theta.shape[2] - 1
         cost = np.zeros(n)
         xi = None if xi is None else f64(xi)
         f = policy.features
@@ -137,12 +138,12 @@ class Model:
             ptr(f64(f.centres)),
             K,
             ptr(f64(f.width)),
-            ptr(U),
+            ptr(theta),
             k,
             ptr(PT),
             policy.size,
-            push_cost,
-            1e5,  # cost of an episode that blows up
+            perturbation_cost,
+            BLOW_UP_COST,
             ptr(cost),
             threads,
         )
